@@ -1,0 +1,28 @@
+# Core
+typer==0.12.*
+pydantic-settings==2.*
+python-dotenv==1.*
+rich>=13.7
+
+# Chart capture
+playwright==1.44.*
+
+# AI processors
+openai==1.*
+anthropic>=0.40.0
+
+# Repositories
+motor==3.*
+sqlalchemy[asyncio]==2.*
+asyncpg==0.29.*
+
+# Notifications
+python-telegram-bot==21.*
+pillow>=10.0.0
+twilio==9.*
+sendgrid==6.*
+
+# Testing
+pytest==8.*
+pytest-asyncio==0.23.*
+pytest-mock==3.*

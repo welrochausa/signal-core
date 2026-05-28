@@ -1,0 +1,32 @@
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+dist/
+build/
+*.egg-info/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Runtime / local data
+storage/tradingview_state.json
+storage/analyses.json
+storage/screenshots/*
+!storage/screenshots/.gitkeep

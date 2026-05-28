@@ -1,0 +1,73 @@
+---
+description: Trading strategy pattern — how to add and extend TradingStrategy implementations
+globs: domain/strategies/**/*.py
+alwaysApply: false
+---
+
+# Trading Strategies
+
+## BaseStrategy Contract
+
+```python
+from abc import ABC, abstractmethod
+
+class BaseStrategy(ABC):
+    name: str  # must match CLI --strategy value, e.g. "priceAction"
+
+    @abstractmethod
+    def get_prompt(self) -> str:
+        """Read and return the full prompt text for this strategy."""
+
+    @abstractmethod
+    def format_message(self, analysis: dict) -> str:
+        """Return a human-readable alert message from the analysis dict."""
+```
+
+## Adding a New Strategy
+
+1. Create `domain/strategies/my_strategy.py` extending `BaseStrategy`.
+2. Add a prompt file `prompts/my_strategy_prompt.txt`.
+3. Register the strategy in `app/container.py`:
+
+```python
+STRATEGIES: dict[str, BaseStrategy] = {
+    "priceAction": PriceActionStrategy(),
+    "ema": EmaStrategy(),
+    "scalping": ScalpingStrategy(),
+    "myStrategy": MyStrategy(),   # ← new entry
+}
+```
+
+## Standard Message Format
+
+All `format_message` implementations must include at minimum:
+
+```
+Symbol:     {symbol}
+Timeframe:  {timeframe}
+Decision:   {decision}
+Trend:      {trend}
+
+Entry:  {entryPrice}
+Stop:   {stopLoss}
+TP1:    {takeProfit1}
+TP2:    {takeProfit2}
+TP3:    {takeProfit3}
+
+Confidence: {confidence}%
+Reason: {reason}
+```
+
+## Prompt Files (`prompts/`)
+
+- Filename pattern: `{strategy_name}_prompt.txt` (snake_case).
+- Prompts must instruct the AI to respond **only with valid JSON** matching the analysis schema.
+- Never hard-code symbol or timeframe inside the prompt file — pass them via the use case.
+
+## Strategy Registration Map (CLI → class)
+
+| `--strategy` value | Class |
+|--------------------|-------|
+| `priceAction` | `PriceActionStrategy` |
+| `ema` | `EmaStrategy` |
+| `scalping` | `ScalpingStrategy` |

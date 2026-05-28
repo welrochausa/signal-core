@@ -1,0 +1,69 @@
+---
+description: Application layer — use cases, services, orchestration
+globs: application/**/*.py
+alwaysApply: false
+---
+
+# Application Layer
+
+Orchestrates domain objects. Imports **only** domain interfaces and entities — never concrete infra.
+
+## Use Case Pattern
+
+```python
+class RunAnalysisUseCase:
+    def __init__(
+        self,
+        chart_capture: ChartCaptureInterface,
+        ai_processor: AiProcessorInterface,
+        repository: AnalysisRepositoryInterface,
+        notification_service: NotificationService,
+        strategy: BaseStrategy,
+    ) -> None:
+        self.chart_capture = chart_capture
+        self.ai_processor = ai_processor
+        self.repository = repository
+        self.notification_service = notification_service
+        self.strategy = strategy
+
+    async def execute(
+        self, symbol: str, timeframe: str, channels: list[str]
+    ) -> dict:
+        image_path = await self.chart_capture.capture(symbol, timeframe)
+        prompt = self.strategy.get_prompt()
+        analysis = await self.ai_processor.analyze(prompt=prompt, image_path=image_path)
+        await self.repository.save(analysis)
+        message = self.strategy.format_message(analysis)
+        await self.notification_service.send(channels=channels, message=message)
+        return analysis
+```
+
+## Use Cases (`application/use_cases/`)
+
+| File | Responsibility |
+|------|----------------|
+| `run_analysis.py` | Full pipeline: capture → analyze → save → notify |
+| `send_signal.py` | Re-send an already-saved analysis to channels |
+| `save_analysis.py` | Persist a raw analysis dict to the repository |
+
+## Services (`application/services/`)
+
+- `AnalysisService` — thin wrapper to query/filter saved analyses.
+- `NotificationService` — resolves channel names to `NotificationChannelInterface` instances and fans out messages.
+
+```python
+class NotificationService:
+    def __init__(self, channels: dict[str, NotificationChannelInterface]) -> None:
+        self._channels = channels  # injected by container
+
+    async def send(self, channels: list[str], message: str) -> None:
+        for name in channels:
+            await self._channels[name].send(message)
+```
+
+## Rules
+
+- Use cases receive **all dependencies via constructor** (DI from `app/container.py`).
+- A use case's `execute` method must be `async`.
+- No use case imports another use case.
+- Services are stateless helpers; any state lives in the domain entities or DB.

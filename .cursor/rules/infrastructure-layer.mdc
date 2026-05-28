@@ -1,0 +1,96 @@
+---
+description: Infrastructure layer — concrete adapters for AI, chart capture, DB, notifications
+globs: infrastructure/**/*.py
+alwaysApply: false
+---
+
+# Infrastructure Layer
+
+Concrete implementations of domain interfaces. Each adapter is a leaf — it may import third-party SDKs but must never be imported by domain or application layers.
+
+## Folder Map
+
+```
+infrastructure/
+  chart_capture/      → ChartCaptureInterface
+  ai_processors/      → AiProcessorInterface
+  repositories/       → AnalysisRepositoryInterface
+  notifications/      → NotificationChannelInterface
+```
+
+## Chart Capture
+
+Use Playwright for all browser-based captures.
+
+```python
+class TradingViewCapture(ChartCaptureInterface):
+    async def capture(self, symbol: str, timeframe: str) -> str:
+        path = f"storage/screenshots/{symbol}_{timeframe}.png"
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=True)
+            page = await browser.new_page()
+            await page.goto(f"https://www.tradingview.com/chart/?symbol={symbol}")
+            await page.screenshot(path=path, full_page=False)
+            await browser.close()
+        return path
+```
+
+- Screenshots always saved to `storage/screenshots/{symbol}_{timeframe}.png`.
+- `headless=True` for production; `False` for local debugging.
+
+## AI Processors
+
+Both OpenAI and Claude processors must return the standard analysis dict (see architecture rule).
+
+```python
+class OpenAiProcessor(AiProcessorInterface):
+    def __init__(self, api_key: str, model: str = "gpt-4o") -> None:
+        self._client = AsyncOpenAI(api_key=api_key)
+        self._model = model
+
+    async def analyze(self, prompt: str, image_path: str) -> dict:
+        # encode image, call chat completions, parse JSON response
+        ...
+```
+
+- Always parse the AI response as JSON and validate against the schema.
+- `MockProcessor` returns a hardcoded dict; use it in unit tests.
+
+## Repositories
+
+```python
+class MongodbAnalysisRepository(AnalysisRepositoryInterface):
+    async def save(self, data: dict) -> None:
+        await self._collection.insert_one({**data, "_id": ObjectId()})
+```
+
+- MongoDB for analysis documents (flexible schema).
+- PostgreSQL for users, accounts, subscription configs.
+- `JsonFileRepository` is for local development only — never use in production.
+
+## Notifications
+
+```python
+class TelegramChannel(NotificationChannelInterface):
+    async def send(self, message: str) -> None:
+        await self._bot.send_message(chat_id=self._chat_id, text=message)
+```
+
+- Each channel class handles **one** provider.
+- Registration in the DI container maps string names → instances:
+  `{"telegram": TelegramChannel(...), "whatsapp": WhatsappChannel(...)}`
+
+## Rules
+
+- Never raise domain exceptions from infrastructure — wrap them:
+
+```python
+# ❌
+raise DomainError("mongo unavailable")
+
+# ✅
+raise RepositoryError("Failed to save analysis") from exc
+```
+
+- All I/O methods must be `async`.
+- Credentials come from `app/config.py` (env vars), never hardcoded.

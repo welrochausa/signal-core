@@ -1,0 +1,75 @@
+---
+description: Domain layer rules — entities, interfaces, strategies
+globs: domain/**/*.py
+alwaysApply: false
+---
+
+# Domain Layer
+
+The domain is the **pure core** of chart-bot. It must have zero external dependencies.
+
+## Entities (`domain/entities/`)
+
+Use `@dataclass(frozen=True)` for value objects; plain dataclasses for mutable aggregates.
+
+```python
+from dataclasses import dataclass, field
+from datetime import datetime
+
+@dataclass(frozen=True)
+class AnalysisResult:
+    symbol: str
+    timeframe: str
+    strategy: str
+    trend: str
+    decision: str
+    confidence: int
+    reason: str
+    risk_level: str
+    created_at: datetime
+    entry_price: float | None = None
+    stop_loss: float | None = None
+    take_profit1: float | None = None
+    take_profit2: float | None = None
+    take_profit3: float | None = None
+```
+
+## Interfaces (`domain/interfaces/`)
+
+Define only the contract. No implementation logic.
+
+```python
+# ✅ correct
+class AiProcessorInterface(ABC):
+    @abstractmethod
+    async def analyze(self, prompt: str, image_path: str) -> dict: ...
+
+# ❌ wrong — implementation detail inside the interface
+class AiProcessorInterface(ABC):
+    def _build_headers(self): ...  # this belongs in infrastructure
+```
+
+## Strategies (`domain/strategies/`)
+
+Each strategy is self-contained: it knows its prompt file and how to format a message.
+
+```python
+class BaseStrategy(ABC):
+    name: str  # e.g. "priceAction"
+
+    @abstractmethod
+    def get_prompt(self) -> str: ...
+
+    @abstractmethod
+    def format_message(self, analysis: dict) -> str: ...
+```
+
+- Prompt files live in `prompts/` and are loaded by the strategy.
+- Strategy classes **never** import from `infrastructure` or `application`.
+- Supported strategies: `priceAction`, `ema`, `scalping`.
+
+## What is FORBIDDEN in domain/
+
+- `import requests`, `import openai`, `import pymongo`, or any third-party I/O lib.
+- Accessing `os.environ` directly — use config objects passed from `app/`.
+- Raising `HTTPException` or framework-specific errors.

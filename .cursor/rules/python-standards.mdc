@@ -1,0 +1,76 @@
+---
+description: Python coding standards for chart-bot
+globs: **/*.py
+alwaysApply: false
+---
+
+# Python Standards
+
+## General
+
+- Python 3.11+. Use `from __future__ import annotations` when forward refs are needed.
+- All public functions and classes must have type hints.
+- Use `dataclasses` or `pydantic` for data structures, never plain dicts as return types.
+- Prefer `async/await` for I/O-bound operations (DB, HTTP, Playwright).
+
+## Naming
+
+```python
+# ✅ snake_case for variables, functions, modules
+image_path = "storage/screenshots/WINM26_5m.png"
+
+# ✅ PascalCase for classes
+class TradingViewCapture(ChartCaptureInterface): ...
+
+# ✅ SCREAMING_SNAKE for module-level constants
+DEFAULT_TIMEFRAME = "5m"
+
+# ✅ camelCase ONLY in dict/JSON keys that cross the API boundary
+analysis = {"entryPrice": 125000, "stopLoss": 124500}
+```
+
+## Error Handling
+
+```python
+# ❌ BAD — swallow exceptions silently
+try:
+    result = await processor.analyze(prompt, image_path)
+except Exception:
+    pass
+
+# ✅ GOOD — log, wrap, re-raise with context
+try:
+    result = await processor.analyze(prompt, image_path)
+except Exception as exc:
+    logger.error("AI processor failed", extra={"symbol": symbol, "error": str(exc)})
+    raise AiProcessorError(f"Analysis failed for {symbol}") from exc
+```
+
+## Interfaces (ABCs)
+
+```python
+from abc import ABC, abstractmethod
+
+class ChartCaptureInterface(ABC):
+    @abstractmethod
+    async def capture(self, symbol: str, timeframe: str) -> str:
+        """Returns the local path to the saved screenshot."""
+```
+
+- Every interface lives in `domain/interfaces/`.
+- Concrete implementations live in `infrastructure/`.
+- Never import a concrete class across layer boundaries — depend on the interface.
+
+## Imports Order
+
+1. stdlib
+2. third-party
+3. local (`domain`, `application`, `infrastructure`, `app`)
+
+Use `isort` with `known_first_party = ["domain", "application", "infrastructure", "app"]`.
+
+## Tests
+
+- Unit tests mock all interfaces; never hit real APIs or DB.
+- Feature tests use Docker-compose with real services.
+- Test files mirror the source tree: `tests/unit/domain/entities/test_analysis_result.py`.

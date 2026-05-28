@@ -1,0 +1,85 @@
+---
+description: chart-bot project architecture — layered design, module names and CLI contract
+alwaysApply: true
+---
+
+# chart-bot Architecture
+
+## Layer Responsibilities
+
+| Layer | Path | Responsibility |
+|-------|------|----------------|
+| Domain | `domain/` | Pure business rules — entities, interfaces, strategies. No I/O, no frameworks. |
+| Application | `application/` | Orchestrates use cases. Depends only on domain interfaces, never on concrete infra. |
+| Infrastructure | `infrastructure/` | Adapters for external systems: OpenAI, Claude, TradingView, Telegram, MongoDB. |
+| App | `app/` | CLI entry, DI container, config loading. Wires everything together. |
+
+## Dependency Rule
+
+```
+App → Application → Domain ← Infrastructure
+```
+
+- Domain has **zero** imports from application or infrastructure.
+- Application imports **only** domain interfaces, never concrete infra classes.
+- Infrastructure implements domain interfaces; it may import third-party SDKs.
+
+## Core Module Names
+
+`ChartCapture` · `AiProcessor` · `AnalysisRepository` · `NotificationChannel`
+`TradingStrategy` · `RiskManager` · `PromptBuilder` · `SignalFormatter` · `AnalysisRunner`
+
+## CLI Contract
+
+```bash
+python bot.py \
+  --strategy priceAction \
+  --processor openAi \
+  --channels whatsapp,telegram \
+  --source tradingView \
+  --symbol WINM26 \
+  --timeframe 5m
+```
+
+## Analysis JSON Schema (AI output)
+
+All AI processors must return a dict matching:
+
+```json
+{
+  "symbol": "WINM26",
+  "timeframe": "5m",
+  "strategy": "priceAction",
+  "trend": "bullish",
+  "decision": "wait",
+  "entryPrice": null,
+  "stopLoss": null,
+  "takeProfit1": null,
+  "takeProfit2": null,
+  "takeProfit3": null,
+  "confidence": 72,
+  "reason": "...",
+  "riskLevel": "medium",
+  "createdAt": "2026-05-11T18:30:00Z"
+}
+```
+
+## Attribute Naming
+
+All public attributes, dict keys, and JSON fields use **camelCase English** (e.g. `entryPrice`, `stopLoss`, `riskProfile`, `maxDailyLoss`, `tradeSize`).
+Python internals use **snake_case** (`image_path`, `prompt_name`).
+
+## Approved Stack
+
+| Purpose | Library |
+|---------|---------|
+| CLI | Typer |
+| Chart capture | Playwright |
+| OpenAI processor | `openai` SDK |
+| Claude processor | `anthropic` SDK |
+| Primary DB | MongoDB (`motor` async) |
+| Relational DB | PostgreSQL (`asyncpg`) |
+| Cache / queue | Redis + RQ or Celery |
+| Telegram | `python-telegram-bot` |
+| SMS / WhatsApp | Twilio |
+| Containerisation | Docker |
